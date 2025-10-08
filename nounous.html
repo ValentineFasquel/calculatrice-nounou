@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Gestion des Nounous</title>
+<style>
+body { font-family:"Segoe UI",Tahoma,sans-serif; background:linear-gradient(135deg,#f0f8ff,#ffe5f1); margin:0; padding:20px; }
+h1{text-align:center;}
+.container{max-width:800px;margin:0 auto;background:white;border-radius:15px;padding:20px;box-shadow:0 4px 15px rgba(0,0,0,0.1);}
+fieldset{border:none;margin-bottom:20px;}
+legend{font-weight:bold;font-size:1.1rem;color:#555;margin-bottom:10px;}
+label{display:block;margin:5px 0;}
+input[type="text"],input[type="number"]{padding:5px;border-radius:8px;border:1px solid #ccc;width:180px;margin-left:10px;}
+table{width:100%;border-collapse:collapse;margin-top:10px;}
+th,td{border:1px solid #ddd;padding:6px;text-align:center;}
+th{background-color:#f0f8ff;}
+button{background:linear-gradient(135deg,#6ee7b7,#3b82f6);color:white;padding:6px 10px;border:none;border-radius:12px;cursor:pointer;margin-top:5px;}
+button:hover{transform:scale(1.05);background:linear-gradient(135deg,#3b82f6,#6ee7b7);}
+</style>
+</head>
+<body>
+<h1>👩‍🍼 Gestion des Nounous</h1>
+<div class="container">
+
+<fieldset>
+<legend>Ajouter / Modifier une nounou</legend>
+<label>Nom : <input type="text" id="nom"></label>
+<label>Taux horaire (€) : <input type="number" id="tauxHoraire" step="0.01"></label>
+<label>Salaire net mensualisé (€) : <input type="number" id="salaireMensu" step="0.01"></label>
+<label>Total heures mensualisées : <input type="number" id="heuresMensu" step="0.1"></label>
+<label>Heures hebdo prévues : <input type="number" id="heuresHebdo" step="0.1"></label>
+<label>Semaines travaillées : <input type="number" id="semaines"></label>
+<label>Frais d'entretien par jour (€) : <input type="number" id="fraisEntretienJour" step="0.01"></label>
+<h4>Heures par défaut (jour de la semaine)</h4>
+<label>Lundi : <input type="number" id="lundi" step="0.1"></label>
+<label>Mardi : <input type="number" id="mardi" step="0.1"></label>
+<label>Mercredi : <input type="number" id="mercredi" step="0.1"></label>
+<label>Jeudi : <input type="number" id="jeudi" step="0.1"></label>
+<label>Vendredi : <input type="number" id="vendredi" step="0.1"></label>
+
+<button id="ajouter">💾 Ajouter / Modifier</button>
+</fieldset>
+
+<h3>Liste des nounous</h3>
+<table id="tableNounous">
+<thead><tr><th>Nom</th><th>Taux (€)</th><th>Salaire (€)</th><th>Heures</th><th>Actions</th></tr></thead>
+<tbody></tbody>
+</table>
+
+</div>
+
+<script>
+const champs=['nom','tauxHoraire','salaireMensu','heuresMensu','heuresHebdo','semaines','fraisEntretienJour','lundi','mardi','mercredi','jeudi','vendredi'];
+
+function chargerNounous(){
+  const data=JSON.parse(localStorage.getItem('nounous'))||[];
+  const tbody=document.querySelector('#tableNounous tbody');
+  tbody.innerHTML='';
+  data.forEach((n,index)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${n.nom}</td>
+      <td>${n.tauxHoraire}</td>
+      <td>${n.salaireMensu}</td>
+      <td>${n.heuresMensu}</td>
+      <td>
+        <button onclick="modifier(${index})">✏️ Modifier</button>
+        <button onclick="supprimer(${index})">🗑️ Supprimer</button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function ajouterModifier(){
+  const data=JSON.parse(localStorage.getItem('nounous'))||[];
+  const nounou={nom:'',tauxHoraire:0,salaireMensu:0,heuresMensu:0,heuresHebdo:0,semaines:0,fraisEntretienJour:0,heuresDefaut:{}};
+  champs.forEach(ch=>{
+    if(['lundi','mardi','mercredi','jeudi','vendredi'].includes(ch)) nounou.heuresDefaut[ch]=parseFloat(document.getElementById(ch).value)||0;
+    else if(ch==='nom') nounou[ch]=document.getElementById(ch).value.trim();
+    else nounou[ch]=parseFloat(document.getElementById(ch).value)||0;
+  });
+  if(!nounou.nom){alert('Nom obligatoire'); return;}
+  
+  const existIndex=data.findIndex(n=>n.nom===nounou.nom);
+  if(existIndex>=0) data[existIndex]=nounou;
+  else data.push(nounou);
+  localStorage.setItem('nounous',JSON.stringify(data));
+  chargerNounous();
+  alert('Nounou sauvegardée !');
+  document.querySelector('fieldset input').focus();
+}
+
+function modifier(index){
+  const data=JSON.parse(localStorage.getItem('nounous'))||[];
+  const n=data[index];
+  champs.forEach(ch=>{
+    if(['lundi','mardi','mercredi','jeudi','vendredi'].includes(ch)) document.getElementById(ch).value=n.heuresDefaut[ch];
+    else document.getElementById(ch).value=n[ch];
+  });
+}
+
+function supprimer(index){
+  const data=JSON.parse(localStorage.getItem('nounous'))||[];
+  if(confirm('Supprimer cette nounou ?')){
+    data.splice(index,1);
+    localStorage.setItem('nounous',JSON.stringify(data));
+    chargerNounous();
+  }
+}
+
+document.getElementById('ajouter').addEventListener('click',ajouterModifier);
+document.addEventListener('DOMContentLoaded',chargerNounous);
+</script>
+</body>
+</html>

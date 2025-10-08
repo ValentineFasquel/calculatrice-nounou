@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Calculatrice Paie Nounou V5.10 💼</title>
+<style>
+body { font-family:"Segoe UI",Tahoma,sans-serif; background:linear-gradient(135deg,#ffe5f1,#d6f5ff); margin:0; padding:20px; color:#333; }
+h1{text-align:center;color:#444;margin-bottom:20px;}
+.container{max-width:1000px;margin:0 auto;background:white;border-radius:20px;padding:20px;box-shadow:0 4px 15px rgba(0,0,0,0.1);}
+fieldset{border:none;margin-bottom:20px;}
+legend{font-weight:bold;font-size:1.1rem;color:#555;margin-bottom:10px;}
+label{display:block;margin:5px 0;}
+input[type="number"],select{padding:5px;border-radius:8px;border:1px solid #ccc;width:180px;margin-left:10px;}
+table{width:100%;border-collapse:collapse;margin-top:10px;}
+th,td{border:1px solid #ddd;padding:8px;text-align:center;}
+th{background-color:#f0f8ff;}
+tr:nth-child(even){background-color:#fafafa;}
+tr.weekend{background-color:#ffe0e0;}
+button{background:linear-gradient(135deg,#6ee7b7,#3b82f6);color:white;padding:10px 15px;border:none;border-radius:12px;cursor:pointer;font-size:1rem;transition:0.2s;margin-top:10px;}
+button:hover{transform:scale(1.05);background:linear-gradient(135deg,#3b82f6,#6ee7b7);}
+.result{background:#f0f8ff;padding:10px;border-radius:12px;margin-top:15px;}
+.result p{margin:5px 0;}
+.highlight{font-weight:bold;color:#2563eb;}
+#recapAnnuel{margin-top:20px;background:#fef4ff;padding:15px;border-radius:12px;}
+#recapAnnuel table{width:100%;border-collapse:collapse;}
+#recapAnnuel th, #recapAnnuel td{border:1px solid #ddd;padding:6px;text-align:center;}
+#recapAnnuel th{background:#fce4ec;}
+.actions{display:flex;justify-content:space-between;align-items:center;}
+.actions button{margin-top:0;}
+</style>
+</head>
+<body>
+<h1>💼 Calculatrice de Paie Nounou V5.10</h1>
+<div class="container">
+
+<fieldset>
+<legend>Informations générales</legend>
+<label>Nounou :
+<select id="nomNounou">
+  <option value="">-- Sélectionner une nounou --</option>
+</select>
+</label>
+<label>Mois :
+<select id="mois">
+  <option value="0">Janvier</option><option value="1">Février</option><option value="2">Mars</option>
+  <option value="3">Avril</option><option value="4">Mai</option><option value="5">Juin</option>
+  <option value="6">Juillet</option><option value="7">Août</option><option value="8" selected>Septembre</option>
+  <option value="9">Octobre</option><option value="10">Novembre</option><option value="11">Décembre</option>
+</select>
+</label>
+<label>Année : <input type="number" id="annee" value="2025"></label>
+</fieldset>
+
+<fieldset>
+<legend>Jours du mois</legend>
+<table id="tableJours">
+<thead>
+<tr>
+<th>Jour</th><th>Nom du jour</th><th>Heures travaillées</th><th>Non déduit ?</th><th>À déduire ?</th>
+</tr>
+</thead>
+<tbody id="joursBody"></tbody>
+</table>
+</fieldset>
+
+<div class="actions">
+<button onclick="window.open('nounous.html','_blank')">👩‍🍼 Modifier les nounous</button>
+<button id="calculer">🧮 Calculer</button>
+</div>
+
+<div class="result" id="resultat">
+<p><span class="highlight">Total heures saisies :</span> <span id="totalHeures">0</span> h</p>
+<p><span class="highlight">Jours réellement travaillés :</span> <span id="joursTravailles">0</span></p>
+<hr>
+<p><span class="highlight">Salaire net :</span> <span id="salaireNet">0</span> €</p>
+<p><span class="highlight">+ 10 % CP :</span> <span id="cp">0</span> €</p>
+<p><span class="highlight">Sous-total (net + CP) :</span> <span id="sousTotal">0</span> €</p>
+<p><span class="highlight">Frais d'entretien :</span> <span id="entretien">0</span> €</p>
+<p><span class="highlight">Déduction absence :</span> <span id="deductionAbsence">0</span> €</p>
+<hr>
+<p><span class="highlight">💰 Total à payer :</span> <span id="total">0</span> €</p>
+</div>
+
+<div id="recapAnnuel">
+<h3>📊 Récapitulatif annuel</h3>
+<table>
+<thead>
+<tr><th>Mois</th><th>Total heures</th><th>Jours travaillés</th><th>Salaire + CP + frais (€)</th><th>Pajemploi (€)</th></tr>
+</thead>
+<tbody id="recapBody"></tbody>
+</table>
+</div>
+
+</div>
+
+<script>
+// --- Variables ---
+const tbody = document.getElementById('joursBody');
+const moisSelect = document.getElementById('mois');
+const anneeInput = document.getElementById('annee');
+
+// --- Utilitaires ---
+function getStorageKey(moisOverride) {
+  const moisV = moisOverride !== undefined ? moisOverride : moisSelect.value;
+  const nounou = document.getElementById('nomNounou').value || 'inconnue';
+  return `nounou_${nounou}_${moisV}_${anneeInput.value}`;
+}
+function getDaysInMonth(year, month) { return new Date(year, month + 1, 0).getDate(); }
+function getDayName(date) { return date.toLocaleDateString('fr-FR', { weekday: 'long' }); }
+
+// --- Charger nounous ---
+function chargerNounous() {
+  const data = JSON.parse(localStorage.getItem('nounous')) || [];
+  const select = document.getElementById('nomNounou');
+  select.innerHTML = '<option value="">-- Sélectionner une nounou --</option>';
+  data.forEach(n => {
+    const opt = document.createElement('option');
+    opt.value = n.nom; opt.textContent = n.nom;
+    select.appendChild(opt);
+  });
+}
+
+// --- Générer jours ---
+function genererJours() {
+  const nounus = JSON.parse(localStorage.getItem('nounous')) || [];
+  const nounouNom = document.getElementById('nomNounou').value;
+  if (!nounouNom) { tbody.innerHTML = ''; return; }
+  const nounou = nounus.find(n => n.nom === nounouNom);
+  const heuresDefaut = nounou?.heuresDefaut || { lundi: 10, mardi: 10, mercredi: 4.5, jeudi: 10, vendredi: 9 };
+
+  tbody.innerHTML = '';
+  const mois = parseInt(moisSelect.value);
+  const annee = parseInt(anneeInput.value);
+  const nbJours = getDaysInMonth(annee, mois);
+  const key = getStorageKey();
+  const moisData = JSON.parse(localStorage.getItem(key)) || {};
+
+  for (let i = 1; i <= nbJours; i++) {
+    const date = new Date(annee, mois, i);
+    const jourNom = getDayName(date);
+    let defaultHeures = heuresDefaut[jourNom] || 0;
+    if (moisData[i]) defaultHeures = moisData[i].heures;
+
+    const tr = document.createElement('tr');
+    tr.className = (jourNom === 'samedi' || jourNom === 'dimanche') ? 'weekend' : '';
+    tr.innerHTML = `<td>${i}</td>
+      <td>${jourNom}</td>
+      <td><input type="number" step="0.1" class="heures" value="${defaultHeures}"></td>
+      <td><input type="checkbox" class="nonDeduit" ${moisData[i]?.nonDeduit ? 'checked' : ''}></td>
+      <td><input type="checkbox" class="aDed" ${moisData[i]?.aDed ? 'checked' : ''}></td>`;
+    tbody.appendChild(tr);
+  }
+  saveMonthData(); updateRecapAnnuel();
+}
+
+// --- Sauvegarde ---
+function saveMonthData() {
+  const key = getStorageKey();
+  const data = {};
+  tbody.querySelectorAll('tr').forEach((tr, i) => {
+    const jour = i + 1;
+    const heures = parseFloat(tr.querySelector('.heures').value) || 0;
+    const nonDeduit = tr.querySelector('.nonDeduit').checked;
+    const aDed = tr.querySelector('.aDed').checked;
+    data[jour] = { heures, nonDeduit, aDed };
+  });
+  localStorage.setItem(key, JSON.stringify(data));
+}
+
+// --- Calcul ---
+function calculer() {
+  saveMonthData();
+  const nounus = JSON.parse(localStorage.getItem('nounous')) || [];
+  const nounouNom = document.getElementById('nomNounou').value;
+  const nounou = nounus.find(n => n.nom === nounouNom);
+  if (!nounou) return;
+
+  const salaireMensu = parseFloat(nounou.salaireMensu) || 0;
+  const cp = salaireMensu * 0.10;
+  const fraisParJour = parseFloat(nounou.fraisEntretienJour) || 0;
+  const heuresPotentielles = parseFloat(nounou.heuresMensu) || 0;
+
+  let totalHeures = 0, joursTravailles = 0, fraisEntretien = 0, deduction = 0;
+
+  tbody.querySelectorAll('tr').forEach(tr => {
+    const heures = parseFloat(tr.querySelector('.heures').value) || 0;
+    const nonDeduit = tr.querySelector('.nonDeduit').checked;
+    const aDed = tr.querySelector('.aDed').checked;
+
+    if (heures > 0 && !nonDeduit && !aDed) { 
+      joursTravailles++;          
+      fraisEntretien += fraisParJour; 
+    }
+    if(aDed) deduction += heures * salaireMensu / heuresPotentielles;
+    totalHeures += heures;
+  });
+
+  const sousTotal = salaireMensu + cp;
+  const masterTotal = sousTotal + fraisEntretien - deduction;
+
+  document.getElementById('totalHeures').textContent = totalHeures.toFixed(1);
+  document.getElementById('joursTravailles').textContent = joursTravailles;
+  document.getElementById('salaireNet').textContent = salaireMensu.toFixed(2);
+  document.getElementById('cp').textContent = cp.toFixed(2);
+  document.getElementById('sousTotal').textContent = sousTotal.toFixed(2);
+  document.getElementById('entretien').textContent = fraisEntretien.toFixed(2);
+  document.getElementById('deductionAbsence').textContent = deduction.toFixed(2);
+  document.getElementById('total').textContent = masterTotal.toFixed(2);
+
+  updateRecapAnnuel();
+}
+
+// --- Récap annuel ---
+function updateRecapAnnuel() {
+  const recapBody = document.getElementById('recapBody');
+  recapBody.innerHTML = '';
+  const nounus = JSON.parse(localStorage.getItem('nounous')) || [];
+  const nounouNom = document.getElementById('nomNounou').value;
+  const nounou = nounus.find(n => n.nom === nounouNom);
+  if (!nounou) return;
+
+  for (let m = 0; m < 12; m++) {
+    const key = getStorageKey(m);
+    const moisData = JSON.parse(localStorage.getItem(key)) || {};
+    let totalHeures = 0, joursTravailles = 0, fraisEntretien = 0, deduction = 0;
+
+    Object.values(moisData).forEach(d => {
+      if(!d.nonDeduit && !d.aDed && d.heures>0) { joursTravailles++; fraisEntretien += parseFloat(nounou.fraisEntretienJour)||0; }
+      if(d.aDed) deduction += d.heures * (parseFloat(nounou.salaireMensu)||0) / (parseFloat(nounou.heuresMensu)||0);
+      totalHeures += d.heures;
+    });
+
+    const sousTotal = parseFloat(nounou.salaireMensu)||0 + (parseFloat(nounou.salaireMensu)||0)*0.10;
+    const masterTotal = sousTotal + fraisEntretien - deduction;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${new Date(2025,m,1).toLocaleString('fr-FR',{month:'long'})}</td>
+      <td>${totalHeures.toFixed(1)}</td>
+      <td>${joursTravailles}</td>
+      <td>${masterTotal.toFixed(2)}</td>
+      <td><input type="number" step="0.01" class="pajemploi" data-mois="${m}" value="${localStorage.getItem('paj_'+m)||0}"></td>`;
+    recapBody.appendChild(tr);
+  }
+
+  // Pajemploi sauvegarde auto
+  document.querySelectorAll('.pajemploi').forEach(input=>{
+    input.addEventListener('input',()=>{ localStorage.setItem('paj_'+input.dataset.mois,input.value); });
+  });
+}
+
+// --- Évènements ---
+moisSelect.addEventListener('change', genererJours);
+anneeInput.addEventListener('change', genererJours);
+document.getElementById('nomNounou').addEventListener('change', genererJours);
+document.getElementById('calculer').addEventListener('click', calculer);
+
+// --- Initialisation ---
+chargerNounous();
+genererJours();
+</script>
+</body>
+</html>
